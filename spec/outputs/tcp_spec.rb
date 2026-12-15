@@ -168,6 +168,23 @@ describe LogStash::Outputs::Tcp do
     end
   end
 
+  context "client mode with client_max_bytes" do
+    before { subject.register }
+
+    let(:config) { super().merge('mode' => 'client', 'host' => 'localhost', 'client_max_bytes' => 1) }
+
+    it 'closes the connection after the threshold and reconnects for the next event' do
+      Thread.start { sleep 0.25; subject.receive event; sleep 0.25; subject.receive event }
+
+      first_socket = server.accept
+      expect( first_socket.sysread(100) ).to eq(JSON.generate(event))
+      expect { first_socket.sysread(1) }.to raise_error(EOFError)
+
+      second_socket = server.accept
+      expect( second_socket.sysread(100) ).to eq(JSON.generate(event))
+    end
+  end
+
   context "when enabling SSL" do
     let(:config) { super().merge("ssl_enabled" => true, 'codec' => 'plain') }
     context "and not providing a certificate/key pair" do

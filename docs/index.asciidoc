@@ -40,6 +40,7 @@ NOTE: As of version `7.0.0` of this plugin, a number of previously deprecated se
 [cols="<,<,<",options="header",]
 |=======================================================================
 |Setting |Input type|Required
+| <<plugins-{type}s-{plugin}-client_max_bytes>> |<<number,number>>|No
 | <<plugins-{type}s-{plugin}-host>> |<<string,string>>|Yes
 | <<plugins-{type}s-{plugin}-mode>> |<<string,string>>, one of `["server", "client"]`|No
 | <<plugins-{type}s-{plugin}-port>> |<<number,number>>|Yes
@@ -59,6 +60,16 @@ Also see <<plugins-{type}s-{plugin}-common-options>> for a list of options suppo
 output plugins.
 
 &nbsp;
+
+[id="plugins-{type}s-{plugin}-client_max_bytes"]
+===== `client_max_bytes` 
+
+  * Value type is <<number,number>>
+  * Default value is `0` (keep the connection open indefinitely)
+
+Only applies when `mode` is `client`. Once this many bytes have been sent over the
+connection, the plugin closes it after finishing the current event and opens a new
+connection when the next event is written. Set to `0` to keep the connection open indefinitely.
 
 [id="plugins-{type}s-{plugin}-host"]
 ===== `host` 
