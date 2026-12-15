@@ -28,6 +28,10 @@ class LogStash::Outputs::Tcp < LogStash::Outputs::Base
   # When connect failed,retry interval in sec.
   config :reconnect_interval, :validate => :number, :default => 10
 
+  # When mode is `client`, close the connection once this many bytes have been sent over it,
+  # and reconnect when the next event is written. Set to `0` to disable, default value.
+  config :client_max_bytes, :validate => :number, :default => 0
+
   # Mode to operate in. `server` listens for client connections,
   # `client` connects to a server.
   config :mode, :validate => ["server", "client"], :default => "client"
@@ -262,13 +266,18 @@ class LogStash::Outputs::Tcp < LogStash::Outputs::Base
 
   def run_as_client
     client_socket = nil
+    bytes_sent = 0
     @codec.on_event do |event, payload|
       begin
-        client_socket = retryable_connect unless client_socket
+        unless client_socket
+          client_socket = retryable_connect
+          bytes_sent = 0
+        end
         while payload && payload.bytesize > 0
           begin
             written_bytes_size = client_socket.write_nonblock(payload)
             payload = payload.byteslice(written_bytes_size..-1)
+            bytes_sent += written_bytes_size
           rescue IO::WaitReadable
             IO.select([client_socket])
             retry
@@ -276,6 +285,11 @@ class LogStash::Outputs::Tcp < LogStash::Outputs::Base
             IO.select(nil, [client_socket])
             retry
           end
+        end
+        if @client_max_bytes > 0 && bytes_sent >= @client_max_bytes
+          @logger.debug("closing connection after reaching client_max_bytes", :client => client_socket.peer, :bytes_sent => bytes_sent)
+          client_socket.close rescue nil
+          client_socket = nil
         end
       rescue => e
         log_warn "client socket failed:", e, host: @host, port: @port, socket: (client_socket ? client_socket.to_s : nil)
